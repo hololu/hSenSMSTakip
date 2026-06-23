@@ -31,6 +31,9 @@ class SensorViewModel(private val repository: SensorRepository) : ViewModel() {
     private val TAG = "SensorViewModel"
     private var toneGenerator: ToneGenerator? = null
 
+    // Real-time alarm flow for heads-up notifications
+    val alarmEvents = repository.alarmEvents
+
     // Filter states
     private val _selectedLocationFilter = MutableStateFlow("Tümü")
     val selectedLocationFilter: StateFlow<String> = _selectedLocationFilter.asStateFlow()

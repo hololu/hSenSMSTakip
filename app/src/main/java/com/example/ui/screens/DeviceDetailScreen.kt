@@ -22,6 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -68,7 +70,6 @@ fun DeviceDetailScreen(
     var humMinText by remember(currentDevice.id) { mutableStateOf(currentDevice.humMin.toString()) }
     var humMaxText by remember(currentDevice.id) { mutableStateOf(currentDevice.humMax.toString()) }
 
-    var selectedChartTab by remember { mutableStateOf(0) } // 0: Sıcaklık, 1: Nem
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     if (showDeleteDialog) {
@@ -135,7 +136,7 @@ fun DeviceDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Section 1: Real-time Values Display Frame (Clean Minimalism dual sub-boxes design)
+            // Section 1: Real-time Values Display Frame (Clean layout with stacked vertical metric blocks and visual alert status)
             Card(
                 shape = RoundedCornerShape(32.dp),
                 border = BorderStroke(1.dp, Color(0xFFE1E2EC)),
@@ -156,83 +157,191 @@ fun DeviceDetailScreen(
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Temperature Box
+                        // --- TEMPERATURE CARD BLOCK (Stacked vertically under headers) ---
+                        val isTempMinBreached = currentDevice.lastTemperature != null && currentDevice.lastTemperature!! < currentDevice.tempMin
+                        val isTempMaxBreached = currentDevice.lastTemperature != null && currentDevice.lastTemperature!! > currentDevice.tempMax
+                        val isTempBreached = currentDevice.alarmEnabled && (isTempMinBreached || isTempMaxBreached)
+
+                        val tempBgColor = if (isTempBreached) Color(0xFFFFDAD6) else Color(0xFFF3F4F9)
+                        val tempBorderColor = if (isTempBreached) Color(0xFFBA1A1A) else Color(0xFFE1E2EC)
+                        val tempTextColor = if (isTempBreached) Color(0xFF410002) else Color(0xFF1B1B1F)
+                        val tempIconColor = if (isTempBreached) Color(0xFFBA1A1A) else Color(0xFF005FB0)
+
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxWidth()
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0xFFF3F4F9))
+                                .background(tempBgColor)
+                                .border(BorderStroke(if (isTempBreached) 1.5.dp else 1.dp, tempBorderColor), RoundedCornerShape(24.dp))
                                 .padding(16.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = Color(0xFF005FB0),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isTempBreached) Color(0xFFFFB4AB).copy(alpha = 0.6f) else Color(0xFFD6E3FF)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isTempBreached) Icons.Default.Warning else Icons.Default.Info,
+                                            contentDescription = "Sıcaklık Durumu",
+                                            tint = tempIconColor,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+
+                                    Column {
+                                        Text(
+                                            text = if (isTempBreached) "🚨 KRİTİK SICAKLIK" else "SICAKLIK",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = tempIconColor,
+                                            letterSpacing = 0.5.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (isTempBreached) {
+                                                if (isTempMinBreached) "Limit Altında!" else "Limit Üstünde!"
+                                            } else {
+                                                "Sıcaklık Seviyesi Normal"
+                                            },
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = tempTextColor.copy(alpha = 0.8f)
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Limit: ${currentDevice.tempMin}°C - ${currentDevice.tempMax}°C",
+                                            fontSize = 10.sp,
+                                            color = tempTextColor.copy(alpha = 0.6f),
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     val tempVal = currentDevice.lastTemperature
                                     Text(
                                         text = if (tempVal != null) String.format(Locale.US, "%.2f", tempVal) else "--.--",
-                                        fontSize = 28.sp,
-                                        fontWeight = FontWeight.Light,
-                                        color = Color(0xFF1B1B1F)
+                                        fontSize = 32.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = tempTextColor
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
                                         text = "°C",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF44474E),
-                                        modifier = Modifier.padding(bottom = 3.dp)
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tempTextColor.copy(alpha = 0.7f),
+                                        modifier = Modifier.padding(bottom = 4.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Sıcaklık", fontSize = 12.sp, color = Color(0xFF74777F), fontWeight = FontWeight.Medium)
                             }
                         }
 
-                        // Humidity Box
+                        // --- HUMIDITY CARD BLOCK ---
+                        val isHumMinBreached = currentDevice.lastHumidity != null && currentDevice.lastHumidity!! < currentDevice.humMin
+                        val isHumMaxBreached = currentDevice.lastHumidity != null && currentDevice.lastHumidity!! > currentDevice.humMax
+                        val isHumBreached = currentDevice.alarmEnabled && (isHumMinBreached || isHumMaxBreached)
+
+                        val humBgColor = if (isHumBreached) Color(0xFFFFDAD6) else Color(0xFFF3F4F9)
+                        val humBorderColor = if (isHumBreached) Color(0xFFBA1A1A) else Color(0xFFE1E2EC)
+                        val humTextColor = if (isHumBreached) Color(0xFF410002) else Color(0xFF1B1B1F)
+                        val humIconColor = if (isHumBreached) Color(0xFFBA1A1A) else Color(0xFF005FB0)
+
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxWidth()
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0xFFF3F4F9))
+                                .background(humBgColor)
+                                .border(BorderStroke(if (isHumBreached) 1.5.dp else 1.dp, humBorderColor), RoundedCornerShape(24.dp))
                                 .padding(16.dp)
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                                Icon(
-                                    imageVector = Icons.Default.Build,
-                                    contentDescription = null,
-                                    tint = Color(0xFF005FB0),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isHumBreached) Color(0xFFFFB4AB).copy(alpha = 0.6f) else Color(0xFFD6E3FF)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isHumBreached) Icons.Default.Warning else Icons.Default.Build,
+                                            contentDescription = "Nem Oranı Durumu",
+                                            tint = humIconColor,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+
+                                    Column {
+                                        Text(
+                                            text = if (isHumBreached) "🚨 KRİTİK NEM" else "NEM ORANI",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = humIconColor,
+                                            letterSpacing = 0.5.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (isHumBreached) {
+                                                if (isHumMinBreached) "Limit Altında!" else "Limit Üstünde!"
+                                            } else {
+                                                "Nem Seviyesi Normal"
+                                            },
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = humTextColor.copy(alpha = 0.8f)
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Limit: %${currentDevice.humMin} - %${currentDevice.humMax}",
+                                            fontSize = 10.sp,
+                                            color = humTextColor.copy(alpha = 0.6f),
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     val humVal = currentDevice.lastHumidity
                                     Text(
                                         text = if (humVal != null) String.format(Locale.US, "%.2f", humVal) else "--.--",
-                                        fontSize = 28.sp,
-                                        fontWeight = FontWeight.Light,
-                                        color = Color(0xFF1B1B1F)
+                                        fontSize = 32.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = humTextColor
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
                                         text = "%",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF44474E),
-                                        modifier = Modifier.padding(bottom = 3.dp)
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = humTextColor.copy(alpha = 0.7f),
+                                        modifier = Modifier.padding(bottom = 4.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Nem Oranı", fontSize = 12.sp, color = Color(0xFF74777F), fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -249,58 +358,96 @@ fun DeviceDetailScreen(
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
-                        text = "SON 24 SAAT ANALİZ GRAFİĞİ",
+                        text = "SON 24 SAAT ANALİZ GRAFİKLERİ",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = 16.dp)
                     )
 
-                    // Graph switcher tab
-                    TabRow(
-                        selectedTabIndex = selectedChartTab,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                    ) {
-                        Tab(
-                            selected = selectedChartTab == 0,
-                            onClick = { selectedChartTab = 0 },
-                            text = { Text("Sıcaklık (°C)", fontSize = 12.sp) }
-                        )
-                        Tab(
-                            selected = selectedChartTab == 1,
-                            onClick = { selectedChartTab = 1 },
-                            text = { Text("Nem (%)", fontSize = 12.sp) }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Line Graph Canvas
                     if (history.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(200.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                                .height(220.dp)
+                                .background(Color(0xFFF3F4F9), RoundedCornerShape(24.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 "Yerel geçmiş verisi henüz yok.\nVeri toplandıktan sonra grafik burada belirecektir.",
                                 fontSize = 12.sp,
                                 textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = Color(0xFF74777F)
                             )
                         }
                     } else {
-                        HistoricalLineChart(
-                            historyList = history,
-                            mode = selectedChartTab,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(200.dp)
-                        )
+                        // Chart 1: Temperature (Sıcaklık) with limit lines
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Sıcaklık Grafiği (°C)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFF7043)
+                                )
+                                Text(
+                                    text = "Limitler: ${currentDevice.tempMin}°C - ${currentDevice.tempMax}°C",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF74777F),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            HistoricalLineChart(
+                                historyList = history,
+                                mode = 0,
+                                limitMin = currentDevice.tempMin,
+                                limitMax = currentDevice.tempMax,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Divider(color = Color(0xFFE1E2EC))
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        // Chart 2: Humidity (Nem) with limit lines
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Nem Grafiği (%)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF29B6F6)
+                                )
+                                Text(
+                                    text = "Limitler: %${currentDevice.humMin} - %${currentDevice.humMax}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF74777F),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            HistoricalLineChart(
+                                historyList = history,
+                                mode = 1,
+                                limitMin = currentDevice.humMin,
+                                limitMax = currentDevice.humMax,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -568,6 +715,8 @@ fun DeviceDetailScreen(
 fun HistoricalLineChart(
     historyList: List<SensorHistory>,
     mode: Int, // 0: Temp, 1: Hum
+    limitMin: Double,
+    limitMax: Double,
     modifier: Modifier = Modifier
 ) {
     val list = remember(historyList, mode) {
@@ -578,8 +727,14 @@ fun HistoricalLineChart(
         list.map { if (mode == 0) it.temperature else it.humidity }
     }
 
-    val minVal = remember(pointValues) { pointValues.minOrNull() ?: 0.0 }
-    val maxVal = remember(pointValues) { pointValues.maxOrNull() ?: 100.0 }
+    val minVal = remember(pointValues, limitMin) {
+        val minPoint = pointValues.minOrNull() ?: 0.0
+        minOf(minPoint, limitMin) - 3.0
+    }
+    val maxVal = remember(pointValues, limitMax) {
+        val maxPoint = pointValues.maxOrNull() ?: 100.0
+        maxOf(maxPoint, limitMax) + 3.0
+    }
     val valueDiff = remember(minVal, maxVal) { (maxVal - minVal).coerceAtLeast(1.0) }
 
     val minTime = remember(list) { list.firstOrNull()?.timestamp ?: 0L }
@@ -609,6 +764,53 @@ fun HistoricalLineChart(
                     end = Offset(width, y),
                     strokeWidth = 1f
                 )
+            }
+
+            // Draw limits thresholds dynamically on the graph context (Crimson warning colored)
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(15f, 15f), 0f)
+
+            val yMinLimitRatio = ((limitMin - minVal) / valueDiff).toFloat()
+            val yMinLimit = height - (yMinLimitRatio * (height - 40.dp.toPx()) + 20.dp.toPx())
+            if (yMinLimit in 0f..height) {
+                drawLine(
+                    color = Color(0xFFBA1A1A).copy(alpha = 0.65f),
+                    start = Offset(0f, yMinLimit),
+                    end = Offset(width, yMinLimit),
+                    strokeWidth = 3f,
+                    pathEffect = dashEffect
+                )
+                
+                drawContext.canvas.nativeCanvas.apply {
+                    val paint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.parseColor("#BA1A1A")
+                        textSize = 9.dp.toPx()
+                        isAntiAlias = true
+                        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                    }
+                    drawText("Alt Limit: $limitMin${if (mode == 0) "°C" else "%"}", 12.dp.toPx(), yMinLimit - 5.dp.toPx(), paint)
+                }
+            }
+
+            val yMaxLimitRatio = ((limitMax - minVal) / valueDiff).toFloat()
+            val yMaxLimit = height - (yMaxLimitRatio * (height - 40.dp.toPx()) + 20.dp.toPx())
+            if (yMaxLimit in 0f..height) {
+                drawLine(
+                    color = Color(0xFFBA1A1A).copy(alpha = 0.65f),
+                    start = Offset(0f, yMaxLimit),
+                    end = Offset(width, yMaxLimit),
+                    strokeWidth = 3f,
+                    pathEffect = dashEffect
+                )
+                
+                drawContext.canvas.nativeCanvas.apply {
+                    val paint = android.graphics.Paint().apply {
+                        color = android.graphics.Color.parseColor("#BA1A1A")
+                        textSize = 9.dp.toPx()
+                        isAntiAlias = true
+                        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                    }
+                    drawText("Üst Limit: $limitMax${if (mode == 0) "°C" else "%"}", 12.dp.toPx(), yMaxLimit - 5.dp.toPx(), paint)
+                }
             }
 
             // Draw points path line
