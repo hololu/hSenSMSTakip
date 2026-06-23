@@ -1,0 +1,8 @@
+{
+  "name": "hSenSMS Takip",
+  "description": "MQTT tabanlı, 24 saatlik geçmis kayıtlı, alarm ve gruplama özellikli sıcaklık ve nem takip uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

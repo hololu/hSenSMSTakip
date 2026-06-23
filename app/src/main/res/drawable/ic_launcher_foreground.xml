@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Flanking Signal Waves Left (Outer) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M22,34A42,42 0 0,0 22,74"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeColor="#33FFFFFF" />
+
+    <!-- Flanking Signal Waves Left (Inner) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M29,41A30,30 0 0,0 29,67"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeColor="#88FFFFFF" />
+
+    <!-- Flanking Signal Waves Right (Inner) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M79,41A30,30 0 0,1 79,67"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeColor="#88FFFFFF" />
+
+    <!-- Flanking Signal Waves Right (Outer) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M86,34A42,42 0 0,1 86,74"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeColor="#33FFFFFF" />
+
+    <!-- Main Water Droplet (Blue Gradient fill for Humidity & modern tone) -->
+    <path android:pathData="M54,24C54,24 74,45 74,60C74,71.0457 65.0457,80 54,80C42.9543,80 34,71.0457 34,60C34,45 54,24 54,24Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="54"
+                android:endY="80"
+                android:startX="54"
+                android:startY="24"
+                android:type="linear">
+                <item
+                    android:color="#4D97FF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#005FB0"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Droplet Highlight Border/Stroke to make it pop -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,24C54,24 74,45 74,60C74,71.0457 65.0457,80 54,80C42.9543,80 34,71.0457 34,60C34,45 54,24 54,24Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFFFFF" />
+
+    <!-- White Thermometer Outline Shield -->
+    <path
+        android:fillColor="#E1E2EC"
+        android:pathData="M51,45C51,42.5 57,42.5 57,45L57,60C59.5,61 61,63.5 60.5,66.5C60,69.5 57,71.5 54,71.5C51,71.5 48,69.5 47.5,66.5C47,63.5 48.5,61 51,60Z" />
+
+    <!-- Warm Red Glowing Mercury Liquid inside the Thermometer -->
+    <!-- Bulb liquid -->
+    <path
+        android:fillColor="#BA1A1A"
+        android:pathData="M54,66.5m-4.5,0a4.5,4.5 0 1,1 9,0a4.5,4.5 0 1,1 -9,0" />
+
+    <!-- Stem liquid column rising up to standard comfort zone indicator -->
+    <path
+        android:fillColor="#BA1A1A"
+        android:pathData="M53,49L55,49L55,62L53,62Z" />
+
+</vector>
